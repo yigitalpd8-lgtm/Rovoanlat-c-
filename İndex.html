@@ -1,0 +1,309 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070b14">
+<title>ROVAS Security</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#070b14;color:#eaf2ff;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:22px 18px;background:#0c1424;
+ border-bottom:1px solid #172b48;
+ position:sticky;top:0;z-index:5;
+}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px}
+.logo span{color:#168bff}
+.sub{font-size:12px;color:#8194ad;margin-top:6px}
+.container{padding:18px;max-width:850px;margin:auto}
+.hero{
+ background:linear-gradient(135deg,#10294b,#091426);
+ border:1px solid #174477;border-radius:18px;
+ padding:20px;margin-bottom:18px;
+}
+.hero h1{font-size:24px;margin:0 0 9px}
+.hero p{color:#a8bad2;font-size:14px;line-height:1.5}
+.stats{display:flex;gap:10px;margin-top:18px}
+.stat{
+ flex:1;background:#0c1c32;padding:13px;
+ border-radius:12px;border:1px solid #1b3657;
+}
+.stat b{display:block;font-size:23px;color:#32a0ff}
+.stat small{color:#91a5bf}
+.panel{
+ background:#0c1424;border:1px solid #1a2b44;
+ border-radius:15px;padding:16px;margin-bottom:16px;
+}
+label{display:block;color:#9db1ca;font-size:12px;margin-bottom:8px}
+select,input{
+ width:100%;padding:14px;border-radius:10px;
+ border:1px solid #263d5d;background:#101d30;
+ color:white;font-size:15px;outline:none;
+ margin-bottom:13px;
+}
+button{
+ border:0;border-radius:10px;padding:14px;
+ background:#087cf0;color:white;font-weight:bold;
+ font-size:14px;cursor:pointer;
+}
+button:disabled{opacity:.5}
+.searchbtn{width:100%}
+.result-head{
+ display:flex;justify-content:space-between;
+ align-items:center;margin:22px 2px 12px;
+}
+.result-head h2{font-size:18px}
+.muted{color:#8398b4;font-size:12px}
+.card{
+ background:#0c1424;border:1px solid #1b304d;
+ border-radius:14px;padding:16px;margin-bottom:12px;
+}
+.cardtop{display:flex;justify-content:space-between;gap:8px}
+.cve{color:#48aaff;font-weight:bold;font-size:14px}
+.risk{
+ border-radius:7px;padding:5px 8px;font-size:11px;
+ background:#26364b;color:#d9eaff;white-space:nowrap;
+}
+.high{background:#56252d;color:#ff9ca5}
+.medium{background:#59451e;color:#ffd27c}
+.low{background:#17452f;color:#8df0b2}
+.card h3{font-size:15px;line-height:1.5;margin:13px 0;color:#e5efff}
+.card p{font-size:12px;color:#8da2bd}
+.details{
+ background:#10243d;border:1px solid #234b76;
+ color:#80bdff;padding:10px 13px;margin-top:8px;
+}
+#status{color:#8ba4c3;font-size:13px;text-align:center;padding:20px}
+footer{text-align:center;color:#647b98;font-size:11px;padding:25px}
+.modal{
+ display:none;position:fixed;inset:0;background:#000c;
+ z-index:10;padding:18px;overflow:auto;
+}
+.modalbox{
+ max-width:650px;margin:35px auto;background:#0c1729;
+ border:1px solid #245080;border-radius:16px;padding:20px;
+}
+.modalbox h2{color:#54aaff;font-size:20px}
+.close{float:right;background:#263b56;padding:9px 13px}
+.modaltext{font-size:14px;line-height:1.7;color:#c1d0e4;white-space:pre-wrap}
+</style>
+</head>
+
+<body>
+<header>
+ <div class="logo">ROVAS <span>SECURITY</span></div>
+ <div class="sub">GLOBAL CYBERSECURITY INTELLIGENCE</div>
+</header>
+
+<main class="container">
+ <section class="hero">
+  <h1>Dijital güvenlik merkezi</h1>
+  <p>Dünya genelindeki güvenlik açıklarını araştır. CVE kayıtlarını incele ve risk seviyelerini öğren.</p>
+  <div class="stats">
+   <div class="stat"><b id="count">0</b><small>Bulunan açık</small></div>
+   <div class="stat"><b id="critical">0</b><small>Kritik açık</small></div>
+  </div>
+ </section>
+
+ <section class="panel">
+  <label>İŞLETİM SİSTEMİ</label>
+  <select id="os">
+   <option value="Android">Android</option>
+   <option value="iOS">Apple iOS</option>
+   <option value="Windows">Windows</option>
+   <option value="macOS">macOS</option>
+   <option value="Linux">Linux</option>
+  </select>
+
+  <label>GÜVENLİK AÇIĞI ARA</label>
+  <input id="query" placeholder="Örn: kernel, bluetooth, wifi...">
+
+  <button class="searchbtn" id="search" onclick="loadData()">GÜVENLİK AÇIKLARINI TARA</button>
+  <div id="status">Arama yapmak için yukarıdaki düğmeye bas.</div>
+ </section>
+
+ <div class="result-head">
+  <h2>Güvenlik kayıtları</h2>
+  <span class="muted">NVD / CVE</span>
+ </div>
+
+ <section id="results"></section>
+</main>
+
+<footer>
+ ROVAS SECURITY 1.0 · Public NVD Data
+</footer>
+
+<div class="modal" id="modal">
+ <div class="modalbox">
+  <button class="close" onclick="closeModal()">KAPAT ✕</button>
+  <div id="modalcontent"></div>
+ </div>
+</div>
+
+<script>
+const API="https://services.nvd.nist.gov/rest/json/cves/2.0";
+let records=[];
+
+function risk(score){
+ if(score>=9)return ["KRİTİK","high"];
+ if(score>=7)return ["YÜKSEK","high"];
+ if(score>=4)return ["ORTA","medium"];
+ if(score>0)return ["DÜŞÜK","low"];
+ return ["BELİRTİLMEMİŞ",""];
+}
+
+function getScore(cve){
+ const metrics=cve.metrics||{};
+ const list=[
+  ...(metrics.cvssMetricV40||[]),
+  ...(metrics.cvssMetricV31||[]),
+  ...(metrics.cvssMetricV30||[]),
+  ...(metrics.cvssMetricV2||[])
+ ];
+ return list.length ? (list[0].cvssData.baseScore||0):0;
+}
+
+function description(cve){
+ const descriptions=cve.descriptions||[];
+ return descriptions.find(x=>x.lang==="tr")?.value ||
+        descriptions.find(x=>x.lang==="en")?.value ||
+        "Bu kayıt için açıklama bulunamadı.";
+}
+
+async function loadData(){
+ const os=document.getElementById("os").value;
+ const query=document.getElementById("query").value.trim();
+ const btn=document.getElementById("search");
+ const status=document.getElementById("status");
+ const results=document.getElementById("results");
+
+ btn.disabled=true;
+ status.textContent="NVD veritabanından güvenlik kayıtları alınıyor...";
+ results.innerHTML="";
+
+ try{
+  const params=new URLSearchParams({
+   keywordSearch:query ? os+" "+query : os,
+   resultsPerPage:"50",
+   startIndex:"0"
+  });
+
+  const response=await fetch(API+"?"+params.toString());
+
+  if(!response.ok){
+   throw new Error("Sunucu yanıtı: "+response.status);
+  }
+
+  const data=await response.json();
+  records=data.vulnerabilities||[];
+
+  document.getElementById("count").textContent=records.length;
+  document.getElementById("critical").textContent=
+   records.filter(x=>getScore(x.cve)>=9).length;
+
+  if(!records.length){
+   status.textContent="Bu aramayla eşleşen kayıt bulunamadı.";
+  }else{
+   status.textContent=records.length+" güvenlik kaydı bulundu.";
+  }
+
+  render();
+
+ }catch(error){
+  status.textContent="Veriler alınamadı. İnternet bağlantısını kontrol edip tekrar dene.";
+  console.error(error);
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+function render(){
+ const results=document.getElementById("results");
+ results.innerHTML="";
+
+ records.forEach((item,index)=>{
+  const cve=item.cve;
+  const id=cve.id||"Bilinmeyen CVE";
+  const desc=description(cve);
+  const score=getScore(cve);
+  const level=risk(score);
+
+  const card=document.createElement("article");
+  card.className="card";
+
+  const top=document.createElement("div");
+  top.className="cardtop";
+
+  const code=document.createElement("span");
+  code.className="cve";
+  code.textContent=id;
+
+  const badge=document.createElement("span");
+  badge.className="risk "+level[1];
+  badge.textContent=level[0]+" · "+score;
+
+  top.append(code,badge);
+
+  const title=document.createElement("h3");
+  title.textContent=desc.length>210?desc.slice(0,210)+"...":desc;
+
+  const date=document.createElement("p");
+  date.textContent="Yayınlanma: "+(cve.published||"Bilinmiyor").slice(0,10);
+
+  const detail=document.createElement("button");
+  detail.className="details";
+  detail.textContent="AYRINTILARI GÖR";
+  detail.onclick=()=>showDetails(index);
+
+  card.append(top,title,date,detail);
+  results.append(card);
+ });
+}
+
+function showDetails(index){
+ const cve=records[index].cve;
+ const score=getScore(cve);
+ const level=risk(score);
+
+ document.getElementById("modalcontent").innerHTML="";
+
+ const title=document.createElement("h2");
+ title.textContent=cve.id;
+
+ const riskText=document.createElement("p");
+ riskText.textContent="Risk: "+level[0]+" · CVSS: "+score;
+
+ const desc=document.createElement("div");
+ desc.className="modaltext";
+ desc.textContent=description(cve);
+
+ const published=document.createElement("p");
+ published.className="muted";
+ published.textContent="Yayınlanma: "+(cve.published||"Bilinmiyor");
+
+ const updated=document.createElement("p");
+ updated.className="muted";
+ updated.textContent="Son güncelleme: "+(cve.lastModified||"Bilinmiyor");
+
+ document.getElementById("modalcontent").append(
+  title,riskText,desc,published,updated
+ );
+
+ document.getElementById("modal").style.display="block";
+}
+
+function closeModal(){
+ document.getElementById("modal").style.display="none";
+}
+
+</script>
+</body>
+  </html>
+  
